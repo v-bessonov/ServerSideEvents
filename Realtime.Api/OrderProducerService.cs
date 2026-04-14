@@ -9,6 +9,7 @@ public class OrderProducerService(ChannelWriter<OrderPlacement> channelWriter, I
     
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        
         var random = new Random();
         var orderCount = 1;
 
