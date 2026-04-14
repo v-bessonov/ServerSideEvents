@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SSE Client (Named Events)</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 2rem;
+        }
+        #status {
+            margin-bottom: 1rem;
+            font-weight: bold;
+        }
+        #messages {
+            border: 1px solid #ccc;
+            padding: 1rem;
+            height: 300px;
+            overflow-y: auto;
+            background: #f9f9f9;
+        }
+        .message {
+            margin-bottom: 0.5rem;
+        }
+        .system { color: #555; }
+        .notification { color: #0066cc; }
+        .error { color: #cc0000; }
+    </style>
+</head>
+<body>
+
+<h1>SSE Client – Named Events</h1>
+
+<div id="status">Status: Disconnected</div>
+<div id="messages"></div>
+
+<script>
+    const statusEl = document.getElementById("status");
+    const messagesEl = document.getElementById("messages");
+
+    let lastEventId = localStorage.getItem("lastEventId");
+
+    // Build URL with lastEventId fallback (some proxies strip Last-Event-ID)
+    const url = lastEventId
+        ? `http://localhost:5190/orders/realtime/with-events?lastEventId=${encodeURIComponent(lastEventId)}`
+        : `http://localhost:5190/orders/realtime/with-events`;
+
+    const eventSource = new EventSource(url);
+
+    function addMessage(text, cssClass = "system") {
+        const div = document.createElement("div");
+        div.className = `message ${cssClass}`;
+        div.textContent = text;
+        messagesEl.appendChild(div);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    eventSource.onopen = () => {
+        statusEl.textContent = "Status: Connected";
+        statusEl.style.color = "green";
+        addMessage("Connected to server", "system");
+    };
+
+    // Default (unnamed) event
+    eventSource.onmessage = (event) => {
+        handleEvent("message", event);
+    };
+
+    // Named events
+    eventSource.addEventListener("orders", (event) => {
+        handleEvent("orders", event);
+    });
+
+    eventSource.addEventListener("error-event", (event) => {
+        handleEvent("error-event", event, "error");
+    });
+
+    function handleEvent(type, event, cssClass = "notification") {
+        if (event.lastEventId) {
+            lastEventId = event.lastEventId;
+            localStorage.setItem("lastEventId", lastEventId);
+        }
+
+        addMessage(
+            `[${type}] (id=${event.lastEventId || "-"}) ${event.data}`,
+            cssClass
+        );
+    }
+
+    eventSource.onerror = (err) => {
+        statusEl.textContent = "Status: Disconnected (retrying...)";
+        statusEl.style.color = "red";
+        console.error("SSE error:", err);
+    };
+
+    window.addEventListener("beforeunload", () => {
+        eventSource.close();
+    });
+</script>
+
+</body>
+</html>
